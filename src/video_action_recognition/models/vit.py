@@ -167,7 +167,7 @@ class ViTBase(nn.Module):
         return x # still (B, num_patches+1, embed_dim)
 
 
-class BasicViT(nn.Module):
+class ViTSimple(nn.Module):
     """BasicViT for video classification
 
     Pipeline:
@@ -219,7 +219,7 @@ class BasicViT(nn.Module):
 
 
 class ViTGRU(nn.Module):
-    def __init__(self, num_classes: int = 51, hidden_dim: int = 512, num_layers: int = 1):
+    def __init__(self, num_classes: int = 51, hidden_dim: int = 768, num_layers: int = 1):
         super().__init__()
 
         # ViT backbone
@@ -271,6 +271,91 @@ class ViTGRU(nn.Module):
         logits = self.head(x)
         return logits
     
+
+class DoubleViT(nn.Module):
+    """DoubleViT for video classification
+
+    Pipeline:
+    1. ViT-Base backbone extracts one CLS embedding per frame
+    2. Temporal Transformer models the sequence of frame embeddings
+    3. Classification head
+    """
+    def __init__(self, num_classes: int = 51, max_frames: int = 16,
+                 temporal_depth: int = 2, temporal_num_heads: int = 12,
+                 temporal_mlp_ratio: float = 4.0, drop_rate: float = 0.0,
+                 attn_drop_rate: float = 0.0):
+        super().__init__()
+
+        # ViT backbone
+        self.vit = ViTBase(
+            image_size=224,
+            patch_size=16,
+            in_channels=3,
+            embed_dim=768,
+            depth=12,
+            num_heads=12,
+            mlp_ratio=4.0,
+            drop_rate=0.0,
+            attn_drop_rate=0.0
+        )
+
+        self.embed_dim = self.vit.embed_dim
+        self.max_frames = max_frames
+
+        # Temporal Transformer
+        self.temporal_cls_token = nn.Parameter(torch.zeros(1, 1, self.embed_dim))
+        self.temporal_pos_embed = nn.Parameter(torch.zeros(1, max_frames + 1, self.embed_dim))
+        self.temporal_pos_drop = nn.Dropout(drop_rate)
+        self.temporal_blocks = nn.ModuleList([
+            TransformerBlock(
+                dim=self.embed_dim,
+                num_heads=temporal_num_heads,
+                mlp_ratio=temporal_mlp_ratio,
+                drop=drop_rate,
+                attn_drop=attn_drop_rate
+            )
+            for _ in range(temporal_depth)
+        ])
+        self.temporal_norm = nn.LayerNorm(self.embed_dim)
+
+        # Classification head
+        self.head = nn.Linear(self.embed_dim, num_classes)
+
+        nn.init.trunc_normal_(self.temporal_cls_token, std=0.02)
+        nn.init.trunc_normal_(self.temporal_pos_embed, std=0.02)
+
+    def forward(self, video: torch.Tensor) -> torch.Tensor:
+        """
+        Input: (B, T, C, H, W) where T is number of frames/video
+        Output: (B, num_classes)
+        """
+        B, T, C, H, W = video.shape
+        if T > self.max_frames:
+            raise ValueError(f"DoubleViT supports up to {self.max_frames} frames, got {T}.")
+
+        # Extract frame features
+        x = video.reshape(B*T, C, H, W)
+        x = self.vit.forward_features(x)
+        x = x[:, 0, :]  # CLS token -> (B*T, 768)
+
+        # Reshape to temporal sequence
+        x = x.reshape(B, T, self.embed_dim)  # (B, T, 768)
+
+        # Temporal Transformer over frame embeddings
+        cls_tokens = self.temporal_cls_token.expand(B, -1, -1)
+        x = torch.cat([cls_tokens, x], dim=1)  # (B, T+1, 768)
+        x = x + self.temporal_pos_embed[:, :T + 1, :]
+        x = self.temporal_pos_drop(x)
+
+        for block in self.temporal_blocks:
+            x = block(x)
+
+        x = self.temporal_norm(x)
+        x = x[:, 0, :]  # temporal CLS token
+
+        logits = self.head(x)
+        return logits
+
 
 class ViTLSTM(nn.Module):
     def __init__(self, num_classes: int = 51, hidden_dim: int = 512, num_layers: int = 1):

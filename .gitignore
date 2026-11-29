@@ -1,5 +1,16 @@
 hmdb51.zip
 data_hmdb51
+/data/
+/output/checkpoints/*.pt
+!/output/checkpoints/tsm_resnet50_best.pt
+__pycache__/
+*.py[cod]
+.cache/
+.venv/
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
 
 /output/basicvit_best.pt
 /output/vit_gru_best.pt

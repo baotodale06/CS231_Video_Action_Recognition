@@ -20,13 +20,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import timm
 
-from dataset import HMDB51Dataset, collate_fn
-from model import BasicViT, ViTGRU, ViTLSTM
-from utils import load_pretrained_vit_checkpoint, evaluate, save_plot_from_history
+from ..data.dataset import HMDB51Dataset, collate_fn
+from ..models.vit import ViTSimple, ViTGRU, ViTLSTM, DoubleViT
+from .utils import load_pretrained_vit_checkpoint, evaluate, save_plot_from_history
 
-from config import (
+from ..config import (
     DATA_ROOT,
-    OUTPUT_DIR,
+    CHECKPOINT_DIR,
+    FIGURE_DIR,
+    HISTORY_DIR,
     VAL_RATIO,
     TEST_RATIO,
     SEED,
@@ -81,6 +83,9 @@ def train_one_epoch(model, dataloader, optimizer, criterion, device):
     return epoch_loss, epoch_acc
 
 def main():
+    for directory in (CHECKPOINT_DIR, FIGURE_DIR, HISTORY_DIR):
+        directory.mkdir(parents=True, exist_ok=True)
+
     train_dataset = HMDB51Dataset(
         root=DATA_ROOT,
         split="train",
@@ -179,7 +184,7 @@ def main():
             'val_loss': [], 'val_acc': [],
             'train_time': []}
     best_acc = 0.0
-    best_model_path = os.path.join(OUTPUT_DIR,'vit_gru_best.pt')
+    best_model_path = os.path.join(CHECKPOINT_DIR,'vit_gru_best.pt')
 
     print(f"\n{'='*63}")
     print(f"Fine-tuning ViT w GRU for {EPOCHS} epochs")
@@ -217,7 +222,7 @@ def main():
     print(f"\n{'='*63}")
 
 
-    save_plot_from_history(history, OUTPUT_DIR, "vit_gru.png")
+    save_plot_from_history(history, FIGURE_DIR, "vit_gru.png")
 
 if __name__ == "__main__":
     main()

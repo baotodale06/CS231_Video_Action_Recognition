@@ -1,0 +1,21 @@
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_ROOT = PROJECT_ROOT / 'data' / 'hmdb51_frames'
+OUTPUT_DIR = PROJECT_ROOT / 'output'
+CHECKPOINT_DIR = OUTPUT_DIR / 'checkpoints'
+FIGURE_DIR = OUTPUT_DIR / 'figures'
+HISTORY_DIR = OUTPUT_DIR / 'history'
+VAL_RATIO = 0.1
+TEST_RATIO=0.1
+SEED=42
+NUM_FRAMES=16
+FRAME_STRIDE=2
+IMG_SIZE=224
+BATCH_SIZE=6
+NUM_WORKERS=4
+
+EPOCHS = 20
+LEARNING_RATE = 1e-4
+WEIGHT_DECAY = 1e-5
