@@ -1,2 +1,5 @@
 hmdb51.zip
 data_hmdb51
+
+/output/basicvit_best.pt
+/output/vit_gru_best.pt
