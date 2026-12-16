@@ -1,8 +1,8 @@
 hmdb51.zip
-data_hmdb51
+dataset
 /data/
 /output/checkpoints/*.pt
-!/output/checkpoints/tsm_resnet50_best.pt
+./output/checkpoints/
 __pycache__/
 *.py[cod]
 .cache/
